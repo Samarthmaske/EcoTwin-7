@@ -1,0 +1,2 @@
+# QA & Test Automation Dependencies for EcoTwin
+pytest>=8.0,<10.0

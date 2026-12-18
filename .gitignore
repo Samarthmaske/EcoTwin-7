@@ -1,0 +1,30 @@
+# Python & Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Testing & Coverage Artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+playwright-report/
+test-results/
+
+# Frontend Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+
+# Simulation & Training Outputs
+*.log
+sumo_output/
+ray_results/
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
