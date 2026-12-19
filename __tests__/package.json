@@ -1,0 +1,20 @@
+{
+  "name": "ecotwin-frontend-qa",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Isolated frontend QA test suite for EcoTwin React + Leaflet/Deck.gl dashboard",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^26.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vitest": "^3.2.4"
+  }
+}
