@@ -1,7 +1,105 @@
 
-import { MapContainer, TileLayer } from "react-leaflet";
+import {
+  MapContainer,
+  TileLayer,
+  Polyline,
+  CircleMarker,
+  Popup
+} from "react-leaflet";
+
 import "leaflet/dist/leaflet.css";
 import "./App.css";
+
+// City grid visualization
+function CityGrid() {
+  const centerLat = 16.9891;
+  const centerLng = 82.2475;
+  const gridSize = 0.002;
+  const lineCount = 10;
+
+  const gridLines = [];
+
+  // Generate horizontal grid lines
+  for (let i = -lineCount; i <= lineCount; i++) {
+    const lat = centerLat + i * gridSize;
+
+    gridLines.push([
+      [lat, centerLng - lineCount * gridSize],
+      [lat, centerLng + lineCount * gridSize]
+    ]);
+  }
+
+  // Generate vertical grid lines
+  for (let i = -lineCount; i <= lineCount; i++) {
+    const lng = centerLng + i * gridSize;
+
+    gridLines.push([
+      [centerLat - lineCount * gridSize, lng],
+      [centerLat + lineCount * gridSize, lng]
+    ]);
+  }
+
+  return (
+    <>
+      {gridLines.map((line, index) => (
+        <Polyline
+          key={index}
+          positions={line}
+          pathOptions={{
+            color: "#16845b",
+            weight: 1,
+            opacity: 0.65,
+            dashArray: "5, 5"
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+// Illustrative city grid intersection markers
+function Intersections() {
+  const centerLat = 16.9891;
+  const centerLng = 82.2475;
+  const gridSize = 0.002;
+
+  const intersections = [
+    [-2, -2],
+    [-2, 0],
+    [-2, 2],
+    [0, -2],
+    [0, 0],
+    [0, 2],
+    [2, -2],
+    [2, 0],
+    [2, 2]
+  ];
+
+  return (
+    <>
+      {intersections.map(([row, col], index) => (
+        <CircleMarker
+          key={index}
+          center={[
+            centerLat + row * gridSize,
+            centerLng + col * gridSize
+          ]}
+          radius={6}
+          pathOptions={{
+            color: "#ffffff",
+            weight: 2,
+            fillColor: "#e67e22",
+            fillOpacity: 1
+          }}
+        >
+          <Popup>
+            City Grid Intersection {index + 1}
+          </Popup>
+        </CircleMarker>
+      ))}
+    </>
+  );
+}
 
 function App() {
   return (
@@ -22,7 +120,30 @@ function App() {
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-        </MapContainer>
+
+          <CityGrid />
+          <Intersections />
+                </MapContainer>
+
+        <div className="map-legend">
+          <h3>Map Legend</h3>
+
+          <div className="legend-item">
+            <span className="legend-intersection"></span>
+            <span>City Intersections</span>
+          </div>
+
+          <div className="legend-item">
+            <span className="legend-grid"></span>
+            <span>City Grid</span>
+          </div>
+
+          <div className="legend-item">
+            <span className="legend-road"></span>
+            <span>Existing Roads</span>
+          </div>
+        </div>
+
       </main>
     </div>
   );
