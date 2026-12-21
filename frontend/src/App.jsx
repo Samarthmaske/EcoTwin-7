@@ -101,6 +101,59 @@ function Intersections() {
   );
 }
 
+// Illustrative traffic signal markers
+function TrafficSignals() {
+  const centerLat = 16.9891;
+  const centerLng = 82.2475;
+  const gridSize = 0.002;
+
+  const signals = [
+    {
+      name: "Traffic Signal 1",
+      position: [centerLat - 2 * gridSize, centerLng - gridSize],
+      color: "#2ecc71",
+      status: "Normal Traffic Flow"
+    },
+    {
+      name: "Traffic Signal 2",
+      position: [centerLat, centerLng + gridSize],
+      color: "#f1c40f",
+      status: "Moderate Congestion"
+    },
+    {
+      name: "Traffic Signal 3",
+      position: [centerLat + 2 * gridSize, centerLng - gridSize],
+      color: "#e74c3c",
+      status: "Heavy Congestion"
+    }
+  ];
+
+  return (
+    <>
+      {signals.map((signal, index) => (
+        <CircleMarker
+          key={index}
+          center={signal.position}
+          radius={8}
+          pathOptions={{
+            color: "#ffffff",
+            weight: 2,
+            fillColor: signal.color,
+            fillOpacity: 1
+          }}
+        >
+          <Popup>
+            <strong>{signal.name}</strong>
+            <br />
+            Status: {signal.status}
+          </Popup>
+        </CircleMarker>
+      ))}
+    </>
+  );
+}
+
+// Main application
 function App() {
   return (
     <div className="app">
@@ -123,8 +176,11 @@ function App() {
 
           <CityGrid />
           <Intersections />
-                </MapContainer>
+          <TrafficSignals />
 
+        </MapContainer>
+
+        {/* Map Legend */}
         <div className="map-legend">
           <h3>Map Legend</h3>
 
@@ -142,8 +198,23 @@ function App() {
             <span className="legend-road"></span>
             <span>Existing Roads</span>
           </div>
-        </div>
 
+          <div className="legend-item">
+            <span className="signal-green"></span>
+            <span>Normal Traffic</span>
+          </div>
+
+          <div className="legend-item">
+            <span className="signal-yellow"></span>
+            <span>Moderate Congestion</span>
+          </div>
+
+          <div className="legend-item">
+            <span className="signal-red"></span>
+            <span>Heavy Congestion</span>
+          </div>
+
+        </div>
       </main>
     </div>
   );

@@ -1,6 +1,7 @@
 
 .app {
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   font-family: Arial, sans-serif;
@@ -25,6 +26,7 @@
 .map-section {
   position: relative;
   flex: 1;
+  min-height: 0;
   padding: 15px;
   background: #f3f6f4;
 }
@@ -80,4 +82,109 @@
 .legend-road {
   width: 22px;
   border-top: 3px solid #888;
+}
+
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: Arial, sans-serif;
+}
+
+
+/* Tablet screens */
+@media (max-width: 768px) {
+  .header {
+    padding: 12px 18px;
+  }
+
+  .header h1 {
+    font-size: 22px;
+  }
+
+  .header p {
+    font-size: 13px;
+  }
+
+  .map-section {
+    padding: 10px;
+  }
+
+  .map-legend {
+    bottom: 20px;
+    right: 20px;
+    padding: 12px 15px;
+    min-width: 160px;
+  }
+}
+
+/* Mobile screens */
+@media (max-width: 480px) {
+  .header {
+    padding: 10px 15px;
+  }
+
+  .header h1 {
+    font-size: 20px;
+  }
+
+  .header p {
+    font-size: 12px;
+  }
+
+  .map-section {
+    padding: 6px;
+  }
+
+  .map-legend {
+    bottom: 15px;
+    right: 15px;
+    padding: 10px 12px;
+    min-width: 140px;
+  }
+
+  .map-legend h3 {
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+
+  .legend-item {
+    font-size: 11px;
+    margin: 7px 0;
+  }
+}
+
+
+/* Traffic Signal Legend */
+.signal-green,
+.signal-yellow,
+.signal-red {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid white;
+  outline: 1px solid #888;
+}
+
+.signal-green {
+  background: #2ecc71;
+}
+
+.signal-yellow {
+  background: #f1c40f;
+}
+
+.signal-red {
+  background: #e74c3c;
 }
