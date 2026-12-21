@@ -1,4 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <net version="1.16" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
     <location netOffset="0.00,0.00" convBoundary="0.00,0.00,200.00,200.00" origBoundary="82.2400,16.9850,82.2550,16.9950" projParameter="!"/>
+
+    <edge id="E_WEST_IN" from="J_WEST" to="J_CENTER" priority="2">
+        <lane id="E_WEST_IN_0" index="0" speed="13.89" length="95.00" shape="0.00,98.40 95.00,98.40"/>
+    </edge>
+    <edge id="E_EAST_OUT" from="J_CENTER" to="J_EAST" priority="2">
+        <lane id="E_EAST_OUT_0" index="0" speed="13.89" length="95.00" shape="105.00,98.40 200.00,98.40"/>
+    </edge>
+    <edge id="E_SOUTH_IN" from="J_SOUTH" to="J_CENTER" priority="2">
+        <lane id="E_SOUTH_IN_0" index="0" speed="13.89" length="95.00" shape="101.60,0.00 101.60,95.00"/>
+    </edge>
+    <edge id="E_NORTH_OUT" from="J_CENTER" to="J_NORTH" priority="2">
+        <lane id="E_NORTH_OUT_0" index="0" speed="13.89" length="95.00" shape="101.60,105.00 101.60,200.00"/>
+    </edge>
+
+    <tlLogic id="J_CENTER" type="static" programID="0" offset="0">
+        <phase duration="35" state="Gr"/>
+        <phase duration="4"  state="yr"/>
+        <phase duration="35" state="rG"/>
+        <phase duration="4"  state="ry"/>
+    </tlLogic>
+
+    <junction id="J_CENTER" type="traffic_light" x="100.00" y="100.00" incLanes="E_WEST_IN_0 E_SOUTH_IN_0" intLanes="" shape="95.00,105.00 105.00,105.00 105.00,95.00 95.00,95.00"/>
+    <junction id="J_WEST" type="dead_end" x="0.00" y="100.00" incLanes="" intLanes="" shape="0.00,100.00 0.00,96.80"/>
+    <junction id="J_EAST" type="dead_end" x="200.00" y="100.00" incLanes="E_EAST_OUT_0" intLanes="" shape="200.00,96.80 200.00,100.00"/>
+    <junction id="J_SOUTH" type="dead_end" x="100.00" y="0.00" incLanes="" intLanes="" shape="100.00,0.00 103.20,0.00"/>
+    <junction id="J_NORTH" type="dead_end" x="100.00" y="200.00" incLanes="E_NORTH_OUT_0" intLanes="" shape="103.20,200.00 100.00,200.00"/>
+
+    <connection from="E_WEST_IN" to="E_EAST_OUT" fromLane="0" toLane="0" tl="J_CENTER" linkIndex="0" state="O"/>
+    <connection from="E_SOUTH_IN" to="E_NORTH_OUT" fromLane="0" toLane="0" tl="J_CENTER" linkIndex="1" state="o"/>
 </net>
