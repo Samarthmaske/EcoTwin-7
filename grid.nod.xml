@@ -1,0 +1,11 @@
+<nodes>
+  <node id="n00" x="0" y="0"/>
+  <node id="n10" x="200" y="0"/>
+  <node id="n20" x="400" y="0"/>
+  <node id="n01" x="0" y="200"/>
+  <node id="n11" x="200" y="200" type="traffic_light"/>
+  <node id="n21" x="400" y="200"/>
+  <node id="n02" x="0" y="400"/>
+  <node id="n12" x="200" y="400"/>
+  <node id="n22" x="400" y="400"/>
+</nodes>
