@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
     <vType id="passenger_petrol" accel="2.6" decel="4.5" length="4.5" maxSpeed="13.89" emissionClass="HBEFA3/PC_G_EU4"/>
+    <vType id="bus_diesel" accel="1.2" decel="4.0" length="12.0" maxSpeed="11.11" emissionClass="HBEFA3/Bus"/>
+    <vType id="ev_zero" accel="3.0" decel="4.5" length="4.4" maxSpeed="13.89" emissionClass="Zero/default"/>
+
+    <route id="route_we" edges="E_WEST_IN E_EAST_OUT"/>
+    <route id="route_sn" edges="E_SOUTH_IN E_NORTH_OUT"/>
+
+    <vehicle id="veh_0" type="passenger_petrol" route="route_we" depart="0.0"/>
+    <vehicle id="veh_1" type="bus_diesel" route="route_sn" depart="5.0"/>
+    <vehicle id="veh_2" type="ev_zero" route="route_we" depart="12.5"/>
+
+    <flow id="flow_we_peak" type="passenger_petrol" route="route_we" begin="0" end="3600" vehsPerHour="450"/>
+    <flow id="flow_sn_peak" type="passenger_petrol" from="E_SOUTH_IN" to="E_NORTH_OUT" begin="0" end="3600" probability="0.15"/>
 </routes>
