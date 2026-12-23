@@ -188,3 +188,74 @@ body {
 .signal-red {
   background: #e74c3c;
 }
+
+
+/* Dashboard Statistics */
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  padding: 15px 20px;
+  background: #f3f6f4;
+}
+
+.stat-card {
+  background: #ffffff;
+  padding: 18px;
+  border-radius: 10px;
+  border: 1px solid #e0e8e3;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.stat-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #666666;
+  font-size: 14px;
+}
+
+.stat-icon {
+  font-size: 22px;
+}
+
+.stat-card h2 {
+  margin-top: 12px;
+  color: #16845b;
+  font-size: 25px;
+}
+
+.stat-card p {
+  margin-top: 6px;
+  color: #888888;
+  font-size: 12px;
+}
+
+/* Tablet */
+@media (max-width: 768px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+  .dashboard-stats {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .stat-card h2 {
+    font-size: 19px;
+  }
+
+  .stat-heading {
+    font-size: 12px;
+  }
+}

@@ -10,6 +10,52 @@ import {
 import "leaflet/dist/leaflet.css";
 import "./App.css";
 
+// Dashboard statistics
+function DashboardStats() {
+  const stats = [
+    {
+      title: "Total Vehicles",
+      value: "1,250",
+      unit: "Vehicles in simulation",
+      icon: "🚗"
+    },
+    {
+      title: "Average Speed",
+      value: "32 km/h",
+      unit: "Average vehicle speed",
+      icon: "🏎️"
+    },
+    {
+      title: "Traffic Congestion",
+      value: "Moderate",
+      unit: "Overall traffic condition",
+      icon: "🚦"
+    },
+    {
+      title: "CO₂ Emissions",
+      value: "450 kg",
+      unit: "Illustrative emission value",
+      icon: "🌱"
+    }
+  ];
+
+  return (
+    <section className="dashboard-stats">
+      {stats.map((stat, index) => (
+        <div className="stat-card" key={index}>
+          <div className="stat-heading">
+            <span>{stat.title}</span>
+            <span className="stat-icon">{stat.icon}</span>
+          </div>
+
+          <h2>{stat.value}</h2>
+          <p>{stat.unit}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // City grid visualization
 function CityGrid() {
   const centerLat = 16.9891;
@@ -157,11 +203,17 @@ function TrafficSignals() {
 function App() {
   return (
     <div className="app">
+
+      {/* Application Header */}
       <header className="header">
         <h1>EcoTwin</h1>
         <p>Urban Traffic & Carbon Monitoring</p>
       </header>
 
+      {/* Dashboard Statistics */}
+      <DashboardStats />
+
+      {/* City Map */}
       <main className="map-section">
         <MapContainer
           center={[16.9891, 82.2475]}
@@ -216,6 +268,7 @@ function App() {
 
         </div>
       </main>
+
     </div>
   );
 }
