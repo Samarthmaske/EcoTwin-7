@@ -1,0 +1,261 @@
+
+.app {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: Arial, sans-serif;
+}
+
+.header {
+  padding: 15px 25px;
+  background: #ffffff;
+  border-bottom: 1px solid #dddddd;
+}
+
+.header h1 {
+  margin: 0;
+  color: #16845b;
+}
+
+.header p {
+  margin: 5px 0 0;
+  color: #666666;
+}
+
+.map-section {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 15px;
+  background: #f3f6f4;
+}
+
+.city-map {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+}
+
+/* Map Legend */
+.map-legend {
+  position: absolute;
+  bottom: 30px;
+  right: 30px;
+  z-index: 1000;
+  background: white;
+  padding: 15px 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  min-width: 190px;
+}
+
+.map-legend h3 {
+  margin-bottom: 12px;
+  font-size: 15px;
+  color: #333;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  font-size: 13px;
+  color: #555;
+}
+
+.legend-intersection {
+  width: 12px;
+  height: 12px;
+  background: #e67e22;
+  border: 2px solid white;
+  border-radius: 50%;
+  outline: 1px solid #e67e22;
+}
+
+.legend-grid {
+  width: 22px;
+  border-top: 2px dashed #16845b;
+}
+
+.legend-road {
+  width: 22px;
+  border-top: 3px solid #888;
+}
+
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: Arial, sans-serif;
+}
+
+
+/* Tablet screens */
+@media (max-width: 768px) {
+  .header {
+    padding: 12px 18px;
+  }
+
+  .header h1 {
+    font-size: 22px;
+  }
+
+  .header p {
+    font-size: 13px;
+  }
+
+  .map-section {
+    padding: 10px;
+  }
+
+  .map-legend {
+    bottom: 20px;
+    right: 20px;
+    padding: 12px 15px;
+    min-width: 160px;
+  }
+}
+
+/* Mobile screens */
+@media (max-width: 480px) {
+  .header {
+    padding: 10px 15px;
+  }
+
+  .header h1 {
+    font-size: 20px;
+  }
+
+  .header p {
+    font-size: 12px;
+  }
+
+  .map-section {
+    padding: 6px;
+  }
+
+  .map-legend {
+    bottom: 15px;
+    right: 15px;
+    padding: 10px 12px;
+    min-width: 140px;
+  }
+
+  .map-legend h3 {
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+
+  .legend-item {
+    font-size: 11px;
+    margin: 7px 0;
+  }
+}
+
+
+/* Traffic Signal Legend */
+.signal-green,
+.signal-yellow,
+.signal-red {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid white;
+  outline: 1px solid #888;
+}
+
+.signal-green {
+  background: #2ecc71;
+}
+
+.signal-yellow {
+  background: #f1c40f;
+}
+
+.signal-red {
+  background: #e74c3c;
+}
+
+
+/* Dashboard Statistics */
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  padding: 15px 20px;
+  background: #f3f6f4;
+}
+
+.stat-card {
+  background: #ffffff;
+  padding: 18px;
+  border-radius: 10px;
+  border: 1px solid #e0e8e3;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.stat-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #666666;
+  font-size: 14px;
+}
+
+.stat-icon {
+  font-size: 22px;
+}
+
+.stat-card h2 {
+  margin-top: 12px;
+  color: #16845b;
+  font-size: 25px;
+}
+
+.stat-card p {
+  margin-top: 6px;
+  color: #888888;
+  font-size: 12px;
+}
+
+/* Tablet */
+@media (max-width: 768px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+  .dashboard-stats {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .stat-card h2 {
+    font-size: 19px;
+  }
+
+  .stat-heading {
+    font-size: 12px;
+  }
+}

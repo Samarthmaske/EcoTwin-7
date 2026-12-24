@@ -20,6 +20,8 @@ export const ECOTWIN_MAP_CONTRACT = {
   tileUrlPattern: /^https:\/\/\{s\}\.tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/,
 };
 
+vi.mock('leaflet/dist/leaflet.css', () => ({}));
+
 /**
  * Lightweight Leaflet mock so jsdom tests can inspect MapContainer and TileLayer
  * props without requiring a WebGL/canvas browser runtime.
@@ -43,6 +45,9 @@ vi.mock('react-leaflet', () => ({
       data-attribution={attribution}
     />
   ),
+  Polyline: ({ children }) => <div data-testid="leaflet-polyline">{children}</div>,
+  CircleMarker: ({ children }) => <div data-testid="leaflet-circle-marker">{children}</div>,
+  Popup: ({ children }) => <div data-testid="leaflet-popup">{children}</div>,
 }));
 
 /**
@@ -77,7 +82,7 @@ function EcoTwinMapFallback() {
 
 async function resolveAppComponent() {
   if (fs.existsSync(FRONTEND_APP_PATH)) {
-    const mod = await import(FRONTEND_APP_PATH);
+    const mod = await import('../frontend/src/App.jsx');
     return { AppComponent: mod.default, usingRealFrontend: true };
   }
   return { AppComponent: EcoTwinMapFallback, usingRealFrontend: false };
