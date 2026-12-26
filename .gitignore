@@ -1,9 +1,14 @@
 # Python & Virtual Environments
 .venv/
 venv/
+env/
 __pycache__/
 *.py[cod]
 *$py.class
+
+# Environment variables
+.env
+.env.*
 
 # Testing & Coverage Artifacts
 .pytest_cache/
@@ -18,8 +23,13 @@ node_modules/
 dist/
 build/
 
-# Simulation & Training Outputs
+# Logs & Generated Backend Data
 *.log
+Backend/logs/
+Backend/data/
+!Backend/data/.gitkeep
+
+# Simulation & Training Outputs
 sumo_output/
 ray_results/
 

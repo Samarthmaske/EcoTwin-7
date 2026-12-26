@@ -1,0 +1,54 @@
+EcoTwin QA Automation - Week 1 Write-Up (Days 1-7)
+
+Role: Senior QA Automation & Debugging Engineer
+Branch: samarth-maske (merged with main at 65af457)
+Date Range: Week 1 (Days 1-7, closing 2026-12-24)
+Scope: Backend QA harness (pytest), isolated frontend QA harness (vitest + jsdom), SUMO XML validators (.sumocfg, .net.xml, .rou.xml), TraCI mock telemetry extraction, and end-of-week SUMO tick pipeline integration tests.
+
+1. Delivered Work by Day (Verified Against git log)
+- Day 1 (20e90f6): test(qa): initialize pytest test harness, fixtures, and repository smoke checks
+  Files: .gitignore, pytest.ini, tests/__init__.py, tests/conftest.py, tests/requirements-qa.txt, tests/test_qa_harness_smoke.py
+- Day 2 (1daa9d8): test(frontend): configure vitest jsdom harness and base leaflet map render tests
+  Files: __tests__/package.json, __tests__/package-lock.json, __tests__/setupTests.js, __tests__/vitest.config.mjs, __tests__/mapRender.test.jsx
+- Day 3 (c419f77): test(sumo): add sumocfg validation tests for inputs, step-length, and output flags
+  Files: tests/sumo_config_validator.py, tests/test_sumo_config.py, tests/fixtures/sumo/ecotwin_grid.sumocfg (plus initial net/rou stubs)
+- Day 4 (220fa17): test(sumo): add net.xml validation tests for edges, junctions, tls logic, and bounds
+  Files: tests/sumo_net_validator.py, tests/test_sumo_network.py, tests/fixtures/sumo/ecotwin_grid.net.xml
+- Day 5 (ca42dfb): test(sumo): add rou.xml validation tests for vehicle types, emissions, and routes
+  Files: tests/sumo_rou_validator.py, tests/test_sumo_routes.py, tests/fixtures/sumo/ecotwin_grid.rou.xml
+- Day 6 (1c810c8): test(sumo): add traci mocks and unit tests for speed, wait time, and co2 extraction
+  Files: tests/traci_extractor.py, tests/test_traci_extraction.py
+- Day 7 (4335d78): test(sumo): add week 1 tick pipeline integration tests and verified write-up
+  Files: tests/test_sumo_tick_pipeline.py, docs/weekly-writeups/week-1-writeup.md
+- Post-Day-7 Main Sync (65af457): merge(qa): sync origin/main and adapt test harness for real frontend and sumo files
+  Files: __tests__/mapRender.test.jsx, __tests__/vitest.config.mjs, __tests__/mocks/react-leaflet.jsx, __tests__/mocks/empty.js, tests/test_sumo_routes.py (merged cleanly with origin/main without modifying any teammate files)
+
+All commit messages follow Conventional Commits and exceed the 56-character minimum length requirement.
+
+2. Test Coverage Summary
+
+Backend QA Suite (pytest)
+Configured in pytest.ini with strict markers (unit, integration, sumo, gym, ws, rl, e2e, perf) and --strict-config.
+- Smoke & Harness (tests/test_qa_harness_smoke.py) - 3 tests: Python >= 3.10 runtime check, QA directory/config layout, canonical simulation tick fixture contract.
+- SUMO Config (tests/test_sumo_config.py) - 9 tests: repository .sumocfg discovery & validation, multi-route support, malformed XML / missing inputs, invalid <time> / <step-length> cases, empty output tags, invalid boolean report flags.
+- SUMO Network (tests/test_sumo_network.py) - 5 tests: repository .net.xml validation, malformed XML / wrong root, out-of-bounds geographic coordinates, broken junctions / invalid lane physics, invalid <tlLogic> phases / connection links.
+- SUMO Routes (tests/test_sumo_routes.py) - 5 tests: repository .rou.xml validation cross-checked against paired .net.xml, malformed XML / missing emissionClass, negative depart / unknown references / duplicate IDs, unknown or disconnected edges, invalid <flow> time window and probability.
+- TraCI Extraction (tests/test_traci_extraction.py) - 17 tests: single-vehicle telemetry (speed_mps, waiting_time_s, co2_mg_s), multi-archetype aggregation (petrol, idling bus, zero-emission EV), empty-network zero-division safety, 11 parameterized corrupt/sentinel rejections (INVALID_DOUBLE_VALUE = -1073741824.0, negatives, NaN/inf, wrong types), mid-step vanished vehicle handling (skip_missing), sys.modules["traci"] patching without a live SUMO binary, blank vehicle ID rejection.
+- Week 1 Tick Pipeline Integration (tests/test_sumo_tick_pipeline.py) - 2 tests: full .sumocfg -> .net.xml -> .rou.xml bundle validation gate (step-length = 1.0); 4-step mocked TraCI sequence aligned to J_CENTER <tlLogic> phases (Gr, yr, rG, ry) and fixture vehicles (veh_0, veh_1, veh_2), verifying zero-emission EV invariance, signal-switch wait-time recovery, monotonically non-decreasing cumulative CO2 (14800.0 mg across 4 one-second steps), and canonical tick contract keys.
+
+Frontend QA Suite (vitest + jsdom)
+Isolated under __tests__/ so teammates' source files remain untouched.
+- Leaflet Map Render (__tests__/mapRender.test.jsx) - 3 tests: header/subtitle, MapContainer coordinates and zoom bounds, and HTTPS OpenStreetMap TileLayer with attribution verified against the real frontend/src/App.jsx after merging main.
+
+3. Verification Outputs
+- Pre-merge Day 7 baseline (4335d78):
+  - pytest: 41 passed in 2.13s (Python 3.14.7, pytest-9.2.0, pluggy-1.7.0)
+  - vitest: Test Files 1 passed (1), Tests 3 passed (3) (116ms; total 2.73s)
+- Post-merge with origin/main (65af457):
+  - pytest: 41 passed, 1 warning in 2.18s (UserWarning flagging teammate grid.rou.xml missing explicit emissionClass on vType 'car')
+  - vitest: Test Files 1 passed (1), Tests 3 passed (3) (against real frontend/src/App.jsx; 2.53s)
+
+4. Risks, Observations & Week 2 Readiness
+- No live SUMO binary required for CI unit/contract tests: all Week 1 XML validators, TraCI mocks, and tick pipeline tests run cleanly offline in under 3 seconds.
+- Cross-team finding: grid.rou.xml (from Lali-javara) passed all XML, flow, physics, and grid.net.xml connectivity checks, but <vType id='car'> omits an explicit emissionClass (recommend adding e.g. HBEFA3/PC_G_EU4 for explicit CO2 tracking). Teammate file was left unmodified.
+- Next milestone (Week 2, Days 8-14): Gymnasium environment contract tests (reset/step spaces, reward shaping, termination/truncation), Ray RLlib smoke/gradient sanity checks, and FastAPI/WebSocket streaming schema & connection tests.
