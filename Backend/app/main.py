@@ -1,5 +1,6 @@
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
+from app.services.metrics_store import get_latest_metrics, get_metrics_history
 from app.services.simulation_config import get_simulation_config_status
 from app.services.simulation_runner import get_simulation_status, start_simulation, stop_simulation
 
@@ -45,3 +46,17 @@ def simulation_status():
 @app.post("/api/simulation/stop")
 def stop_running_simulation():
     return stop_simulation()
+
+
+@app.get("/api/metrics/latest")
+def latest_metrics():
+    snapshot = get_latest_metrics()
+    if snapshot is None:
+        return {"metrics": None, "message": "No metrics have been collected yet."}
+    return {"metrics": snapshot}
+
+
+@app.get("/api/metrics/history")
+def metrics_history(limit: int | None = Query(default=None, ge=1, le=10_000)):
+    snapshots = get_metrics_history(limit)
+    return {"metrics": snapshots, "count": len(snapshots)}
