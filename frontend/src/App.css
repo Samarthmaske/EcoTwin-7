@@ -1,7 +1,7 @@
 
 .app {
-  height: 100vh;
-  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   font-family: Arial, sans-serif;
@@ -25,15 +25,20 @@
 
 .map-section {
   position: relative;
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 auto;
+  width: 100%;
+  height: clamp(420px, 62vh, 680px);
+  min-height: 420px;
   padding: 15px;
   background: #f3f6f4;
 }
 
 .city-map {
+  position: relative;
+  z-index: 0;
   width: 100%;
   height: 100%;
+  min-height: 0;
   border-radius: 10px;
 }
 
@@ -48,6 +53,7 @@
   border-radius: 8px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
   min-width: 190px;
+  pointer-events: none;
 }
 
 .map-legend h3 {
@@ -118,6 +124,8 @@ body {
   }
 
   .map-section {
+    height: clamp(380px, 55vh, 560px);
+    min-height: 380px;
     padding: 10px;
   }
 
@@ -144,6 +152,8 @@ body {
   }
 
   .map-section {
+    height: clamp(340px, 52vh, 460px);
+    min-height: 340px;
     padding: 6px;
   }
 
@@ -245,6 +255,173 @@ body {
   color: #b42318;
 }
 
+.history-section {
+  padding: 18px 20px 20px;
+  background: #f3f6f4;
+}
+
+.history-heading {
+  margin-bottom: 14px;
+}
+
+.history-heading h2 {
+  color: #263b32;
+  font-size: 20px;
+}
+
+.history-heading p {
+  margin-top: 5px;
+  color: #718078;
+  font-size: 13px;
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.history-card {
+  min-width: 0;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e0e8e3;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.history-card h3 {
+  color: #34463d;
+  font-size: 15px;
+}
+
+.chart-wrap {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.history-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-axis {
+  stroke: #d7e1db;
+  stroke-width: 1;
+}
+
+.chart-label {
+  fill: #7b8981;
+  font-size: 11px;
+}
+
+.chart-axis-caption {
+  display: flex;
+  justify-content: space-between;
+  color: #7b8981;
+  font-size: 11px;
+}
+
+.chart-axis-caption span {
+  color: #52645a;
+  font-weight: 600;
+}
+
+.history-message,
+.history-error {
+  padding: 18px;
+  color: #68766e;
+  background: #ffffff;
+  border: 1px solid #e0e8e3;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.history-error {
+  color: #b42318;
+}
+
+.congestion-card {
+  margin: 0 20px;
+  padding: 16px 18px;
+  background: #ffffff;
+  border: 1px solid #e0e8e3;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.congestion-heading,
+.congestion-values {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.congestion-heading h2 {
+  color: #263b32;
+  font-size: 17px;
+}
+
+.congestion-heading p {
+  margin-top: 4px;
+  color: #718078;
+  font-size: 12px;
+}
+
+.congestion-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.congestion-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.congestion-normal {
+  color: #147a4f;
+  background: #e8f6ee;
+}
+
+.congestion-moderate {
+  color: #9a6700;
+  background: #fff4d6;
+}
+
+.congestion-heavy {
+  color: #b42318;
+  background: #fdecea;
+}
+
+.congestion-unavailable {
+  color: #68766e;
+  background: #edf1ee;
+}
+
+.congestion-values {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-top: 13px;
+  color: #718078;
+  font-size: 12px;
+}
+
+.congestion-values strong {
+  margin-left: 5px;
+  color: #34463d;
+}
+
 .simulation-controls {
   display: flex;
   flex-wrap: wrap;
@@ -325,6 +502,19 @@ body {
 
 /* Tablet */
 @media (max-width: 768px) {
+  .history-section {
+    padding: 12px 10px;
+  }
+
+  .congestion-card {
+    margin: 0 10px;
+  }
+
+  .history-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
   .dashboard-stats {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
@@ -344,6 +534,11 @@ body {
 
 /* Mobile */
 @media (max-width: 480px) {
+  .congestion-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .dashboard-stats {
     gap: 8px;
     padding: 8px;
