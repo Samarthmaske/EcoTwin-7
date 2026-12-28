@@ -1,0 +1,7 @@
+<routes>
+  <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="5" maxSpeed="16.6"/>
+  <flow id="f_west_east" type="car" begin="0" end="300" vehsPerHour="600" from="e_01_11" to="e_11_21"/>
+  <flow id="f_south_north" type="car" begin="0" end="300" vehsPerHour="450" from="e_10_11" to="e_11_12"/>
+  <flow id="f_diag_1" type="car" begin="30" end="300" vehsPerHour="300" from="e_00_10" to="e_11_21"/>
+  <flow id="f_east_edge" type="car" begin="60" end="300" vehsPerHour="250" from="e_02_12" to="e_12_22"/>
+</routes>
