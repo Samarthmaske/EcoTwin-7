@@ -6,35 +6,36 @@ import {
   CircleMarker,
   Popup
 } from "react-leaflet";
+import { useEffect, useRef, useState } from "react";
 
 import "leaflet/dist/leaflet.css";
 import "./App.css";
 
 // Dashboard statistics
-function DashboardStats() {
+function DashboardStats({ metrics, loading, error }) {
   const stats = [
     {
       title: "Total Vehicles",
-      value: "1,250",
+      value: metrics ? metrics.vehicle_count.toLocaleString() : "--",
       unit: "Vehicles in simulation",
       icon: "🚗"
     },
     {
       title: "Average Speed",
-      value: "32 km/h",
+      value: metrics ? `${metrics.average_speed_kmh.toFixed(1)} km/h` : "--",
       unit: "Average vehicle speed",
       icon: "🏎️"
     },
     {
-      title: "Traffic Congestion",
-      value: "Moderate",
-      unit: "Overall traffic condition",
+      title: "Traffic Density",
+      value: metrics ? `${metrics.vehicle_density_vehicles_per_km.toFixed(2)} vehicles/km` : "--",
+      unit: "Vehicles per kilometre of road",
       icon: "🚦"
     },
     {
       title: "CO₂ Emissions",
-      value: "450 kg",
-      unit: "Illustrative emission value",
+      value: "Unavailable",
+      unit: "Not provided by the backend API",
       icon: "🌱"
     }
   ];
@@ -52,6 +53,8 @@ function DashboardStats() {
           <p>{stat.unit}</p>
         </div>
       ))}
+      {loading && <p className="metrics-status" role="status">Loading live metrics…</p>}
+      {error && <p className="metrics-error" role="alert">Could not load metrics: {error}</p>}
     </section>
   );
 }
@@ -201,6 +204,105 @@ function TrafficSignals() {
 
 // Main application
 function App() {
+  const [metrics, setMetrics] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [simulationStatus, setSimulationStatus] = useState(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [actionInProgress, setActionInProgress] = useState("");
+  const [simulationError, setSimulationError] = useState("");
+  const actionLock = useRef(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchDashboardData = async () => {
+      try {
+        const [statusResponse, metricsResponse] = await Promise.all([
+          fetch("/api/simulation/status"),
+          fetch("/api/metrics/latest")
+        ]);
+
+        if (!statusResponse.ok) {
+          throw new Error(`Status request failed with HTTP ${statusResponse.status}`);
+        }
+        if (!metricsResponse.ok) {
+          throw new Error(`Metrics request failed with HTTP ${metricsResponse.status}`);
+        }
+
+        const [statusData, metricsData] = await Promise.all([
+          statusResponse.json(),
+          metricsResponse.json()
+        ]);
+        if (isMounted) {
+          setSimulationStatus(statusData);
+          setMetrics(metricsData.metrics);
+          setError("");
+        }
+      } catch (fetchError) {
+        if (isMounted) {
+          setError(fetchError.message || "Please check the backend connection.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+          setStatusLoading(false);
+        }
+      }
+    };
+
+    fetchDashboardData();
+    const intervalId = window.setInterval(fetchDashboardData, 2000);
+
+    return () => {
+      isMounted = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  const handleSimulationAction = async (action) => {
+    if (actionLock.current) return;
+
+    actionLock.current = true;
+    setActionInProgress(action);
+    setSimulationError("");
+
+    try {
+      const response = await fetch(`/api/simulation/${action}`, { method: "POST" });
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        data = {};
+      }
+
+      if (!response.ok) {
+        throw new Error(data.detail || data.error || `Request failed with HTTP ${response.status}`);
+      }
+
+      setSimulationStatus(data);
+      const statusResponse = await fetch("/api/simulation/status");
+      if (!statusResponse.ok) {
+        throw new Error(`Status request failed with HTTP ${statusResponse.status}`);
+      }
+      setSimulationStatus(await statusResponse.json());
+    } catch (actionError) {
+      setSimulationError(actionError.message || "Please check the backend connection.");
+    } finally {
+      actionLock.current = false;
+      setActionInProgress("");
+    }
+  };
+
+  const currentStatus = simulationStatus?.status || "idle";
+  const statusLabels = {
+    idle: "Idle",
+    running: "Running",
+    completed: "Completed",
+    error: "Error"
+  };
+  const statusLabel = statusLabels[currentStatus] || "Unknown";
+
   return (
     <div className="app">
 
@@ -211,7 +313,37 @@ function App() {
       </header>
 
       {/* Dashboard Statistics */}
-      <DashboardStats />
+      <DashboardStats metrics={metrics} loading={loading} error={error} />
+
+      {/* Simulation Controls */}
+      <section className="simulation-controls" aria-label="Simulation controls">
+        <div className="simulation-status" aria-live="polite">
+          <span className="simulation-status-label">Simulation status</span>
+          <strong className={`status-${currentStatus}`}>{statusLoading ? "Checking…" : statusLabel}</strong>
+          {currentStatus === "error" && simulationStatus?.error && (
+            <span className="simulation-detail">{simulationStatus.error}</span>
+          )}
+        </div>
+        <div className="simulation-buttons">
+          <button
+            type="button"
+            className="simulation-button start-button"
+            onClick={() => handleSimulationAction("run")}
+            disabled={currentStatus === "running" || Boolean(actionInProgress) || statusLoading}
+          >
+            {actionInProgress === "run" ? "Starting…" : "Start Simulation"}
+          </button>
+          <button
+            type="button"
+            className="simulation-button stop-button"
+            onClick={() => handleSimulationAction("stop")}
+            disabled={currentStatus !== "running" || Boolean(actionInProgress)}
+          >
+            {actionInProgress === "stop" ? "Stopping…" : "Stop Simulation"}
+          </button>
+        </div>
+        {simulationError && <p className="simulation-error" role="alert">Simulation request failed: {simulationError}</p>}
+      </section>
 
       {/* City Map */}
       <main className="map-section">
@@ -235,6 +367,7 @@ function App() {
         {/* Map Legend */}
         <div className="map-legend">
           <h3>Map Legend</h3>
+          <p>Illustrative markers — not live simulation data</p>
 
           <div className="legend-item">
             <span className="legend-intersection"></span>

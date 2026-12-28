@@ -231,6 +231,98 @@ body {
   font-size: 12px;
 }
 
+.metrics-status,
+.metrics-error {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+
+.metrics-status {
+  color: #666666;
+}
+
+.metrics-error {
+  color: #b42318;
+}
+
+.simulation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  background: #f3f6f4;
+}
+
+.simulation-status {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #555555;
+  font-size: 14px;
+}
+
+.simulation-status-label {
+  color: #666666;
+}
+
+.status-idle,
+.status-running,
+.status-completed,
+.status-error {
+  color: #555555;
+}
+
+.status-running {
+  color: #16845b;
+}
+
+.status-error,
+.simulation-error,
+.simulation-detail {
+  color: #b42318;
+}
+
+.simulation-detail {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+
+.simulation-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.simulation-button {
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 14px;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.start-button {
+  background: #16845b;
+}
+
+.stop-button {
+  background: #b42318;
+}
+
+.simulation-button:disabled {
+  background: #aeb7b1;
+  cursor: not-allowed;
+}
+
+.simulation-error {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+
 /* Tablet */
 @media (max-width: 768px) {
   .dashboard-stats {
@@ -241,6 +333,12 @@ body {
 
   .stat-card {
     padding: 12px;
+  }
+
+  .simulation-controls {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 10px;
   }
 }
 
