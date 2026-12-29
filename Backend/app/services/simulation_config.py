@@ -3,12 +3,37 @@
 import os
 import shutil
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 SUMO_CONFIG_PATH = BACKEND_DIR / "sumo_files" / "grid.sumocfg"
+
+
+@lru_cache(maxsize=1)
+def get_external_edge_ids() -> tuple[str, ...]:
+    """Read the configured SUMO network's external edge IDs without starting SUMO."""
+    try:
+        config_root = ET.parse(SUMO_CONFIG_PATH).getroot()
+        input_section = config_root.find("input")
+        network_element = input_section.find("net-file") if input_section is not None else None
+        network_value = network_element.get("value") if network_element is not None else None
+        if not network_value:
+            return ()
+        network_path = SUMO_CONFIG_PATH.parent / network_value
+        network_root = ET.parse(network_path).getroot()
+    except (ET.ParseError, OSError):
+        return ()
+
+    return tuple(sorted(
+        edge_id
+        for edge in network_root.findall("edge")
+        if edge.get("function") != "internal"
+        and (edge_id := edge.get("id"))
+        and not edge_id.startswith(":")
+    ))
 
 
 def _find_sumo_executable() -> str | None:

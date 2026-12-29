@@ -1,7 +1,7 @@
 
 from fastapi import FastAPI, HTTPException, Query
-from app.services.metrics_store import get_latest_metrics, get_metrics_history
-from app.services.simulation_config import get_simulation_config_status
+from app.services.metrics_store import get_current_simulation_id, get_latest_edge_metrics, get_latest_intersection_metrics, get_latest_metrics, get_metrics_history
+from app.services.simulation_config import get_external_edge_ids, get_simulation_config_status
 from app.services.simulation_runner import get_simulation_status, start_simulation, stop_simulation
 
 app = FastAPI(
@@ -52,11 +52,40 @@ def stop_running_simulation():
 def latest_metrics():
     snapshot = get_latest_metrics()
     if snapshot is None:
-        return {"metrics": None, "message": "No metrics have been collected yet."}
-    return {"metrics": snapshot}
+        return {"simulation_id": get_current_simulation_id(), "metrics": None, "message": "No metrics have been collected yet."}
+    return {"simulation_id": snapshot.get("simulation_id"), "metrics": snapshot}
 
 
 @app.get("/api/metrics/history")
 def metrics_history(limit: int | None = Query(default=None, ge=1, le=10_000)):
     snapshots = get_metrics_history(limit)
-    return {"metrics": snapshots, "count": len(snapshots)}
+    return {"simulation_id": get_current_simulation_id(), "metrics": snapshots, "count": len(snapshots)}
+
+
+@app.get("/api/traffic/edges/latest")
+def latest_edge_metrics():
+    snapshot = get_latest_edge_metrics()
+    if snapshot is None:
+        return {
+            "simulation_id": get_current_simulation_id(),
+            "edge_ids": list(get_external_edge_ids()),
+            "metrics": None,
+            "message": "No edge metrics have been collected yet.",
+        }
+    return {
+        "simulation_id": snapshot.get("simulation_id"),
+        "edge_ids": list(get_external_edge_ids()),
+        "metrics": snapshot,
+    }
+
+
+@app.get("/api/intersections/latest")
+def latest_intersection_metrics():
+    snapshot = get_latest_intersection_metrics()
+    if snapshot is None:
+        return {
+            "simulation_id": get_current_simulation_id(),
+            "metrics": None,
+            "message": "No intersection metrics have been collected yet.",
+        }
+    return {"simulation_id": snapshot.get("simulation_id"), "metrics": snapshot}

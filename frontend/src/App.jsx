@@ -20,6 +20,12 @@ const CONGESTION_THRESHOLDS = {
   moderateDensityVehiclesPerKm: 20
 };
 
+const INITIAL_METRICS = {
+  vehicle_count: 0,
+  average_speed_kmh: 0,
+  vehicle_density_vehicles_per_km: 0
+};
+
 function classifyCongestion(metrics) {
   const speed = Number(metrics?.average_speed_kmh);
   const density = Number(metrics?.vehicle_density_vehicles_per_km);
@@ -34,6 +40,29 @@ function classifyCongestion(metrics) {
     return { label: "Moderate Congestion", tone: "moderate" };
   }
   return { label: "Normal", tone: "normal" };
+}
+
+function classifyEdgeCongestion(edge, hasSnapshot) {
+  if (!hasSnapshot) return { label: "No data", tone: "unavailable" };
+  const vehicleCount = Number(edge?.vehicle_count);
+  const speed = Number(edge?.average_speed_kmh);
+  if (!Number.isFinite(vehicleCount) || vehicleCount < 0 || !Number.isFinite(speed) || vehicleCount === 0) {
+    return { label: vehicleCount === 0 ? "No vehicles" : "Unavailable", tone: "unavailable" };
+  }
+  if (speed <= CONGESTION_THRESHOLDS.heavySpeedKmh) {
+    return { label: "Heavy Congestion", tone: "heavy" };
+  }
+  if (speed <= CONGESTION_THRESHOLDS.moderateSpeedKmh) {
+    return { label: "Moderate Congestion", tone: "moderate" };
+  }
+  return { label: "Normal", tone: "normal" };
+}
+
+function sameEdgeSnapshot(previous, next) {
+  if (previous === next) return true;
+  if (!previous || !next || previous.simulation_time !== next.simulation_time || previous.edges.length !== next.edges.length) return false;
+  const fields = ["edge_id", "vehicle_count", "average_speed_mps", "average_speed_kmh", "simulation_time"];
+  return previous.edges.every((edge, index) => fields.every((field) => edge[field] === next.edges[index]?.[field]));
 }
 
 function CongestionStatus({ metrics }) {
@@ -199,6 +228,99 @@ const MetricsHistory = memo(function MetricsHistory({ history, loading, error })
   );
 });
 
+const EdgeTrafficPanel = memo(function EdgeTrafficPanel({ snapshot, edgeIds, loading, error }) {
+  const edges = snapshot?.edges ?? edgeIds.map((edgeId) => ({ edge_id: edgeId, vehicle_count: 0 }));
+  return (
+    <section className="edge-traffic-section" aria-labelledby="edge-traffic-title">
+      <div className="edge-traffic-heading">
+        <div>
+          <h2 id="edge-traffic-title">SUMO edge traffic</h2>
+          <p>Live simulation segments. These entries are not geographically mapped to the Leaflet roads.</p>
+        </div>
+        {snapshot && <span className="edge-simulation-time">Simulation time: {Number(snapshot.simulation_time).toFixed(1)} s</span>}
+      </div>
+      <div className="edge-condition-key" aria-label="Edge traffic condition legend">
+        <span><i className="edge-key-dot edge-key-normal" />Normal: above 30 km/h</span>
+        <span><i className="edge-key-dot edge-key-moderate" />Moderate: above 15 through 30 km/h</span>
+        <span><i className="edge-key-dot edge-key-heavy" />Heavy: 15 km/h or below</span>
+        <span><i className="edge-key-dot edge-key-unavailable" />Gray: no vehicles or unavailable</span>
+      </div>
+
+      {loading && !snapshot && <p className="edge-traffic-message" role="status">Loading edge traffic…</p>}
+      {error && <p className="edge-traffic-error" role="alert">Could not load edge traffic: {error}{snapshot ? " Showing the latest available snapshot." : ""}</p>}
+      {!loading && !error && !snapshot && edgeIds.length > 0 && <p className="edge-traffic-message">No data for this page session yet. Edge vehicle counts are initialized to zero.</p>}
+      {!loading && !error && !snapshot && edgeIds.length === 0 && <p className="edge-traffic-message">SUMO edge data is unavailable. Start a simulation after the backend connection is restored.</p>}
+      {snapshot && snapshot.edges.length === 0 && <p className="edge-traffic-message">The latest snapshot contains no external SUMO edges.</p>}
+      {edges.length > 0 && (
+        <div className="edge-table-wrap">
+          <table className="edge-traffic-table">
+            <thead>
+              <tr>
+                <th scope="col">SUMO edge ID</th>
+                <th scope="col">Vehicles</th>
+                <th scope="col">Average speed</th>
+                <th scope="col">Traffic condition</th>
+              </tr>
+            </thead>
+            <tbody>
+              {edges.map((edge) => {
+                const classification = classifyEdgeCongestion(edge, Boolean(snapshot));
+                const speed = Number(edge.average_speed_kmh);
+                const vehicleCount = Number(edge.vehicle_count);
+                return (
+                  <tr key={edge.edge_id}>
+                    <th scope="row">{edge.edge_id}</th>
+                    <td>{Number.isFinite(vehicleCount) ? vehicleCount.toLocaleString() : "Unavailable"}</td>
+                    <td>{snapshot && Number.isFinite(speed) ? `${speed.toFixed(1)} km/h` : "Unavailable"}</td>
+                    <td><span className={`congestion-indicator congestion-${classification.tone}`}><span className="congestion-dot" />{classification.label}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+});
+
+const IntersectionMonitoring = memo(function IntersectionMonitoring({ snapshot, loading, error }) {
+  return (
+    <section className="intersection-section" aria-labelledby="intersection-title">
+      <div className="intersection-heading">
+        <div>
+          <h2 id="intersection-title">Intersection monitoring</h2>
+          <p>Live SUMO signal state and unique vehicles on incoming approaches.</p>
+        </div>
+        {snapshot && <span className="intersection-time">Simulation time: {Number(snapshot.simulation_time).toFixed(1)} s</span>}
+      </div>
+      {loading && !snapshot && <p className="intersection-message" role="status">Loading intersection data…</p>}
+      {error && <p className="intersection-error" role="alert">Could not load intersection data: {error}{snapshot ? " Showing the latest available snapshot." : ""}</p>}
+      {!loading && !error && !snapshot && <p className="intersection-message">No intersection data for this page session yet. Start a simulation to collect live signal information.</p>}
+      {snapshot && snapshot.intersections.length === 0 && <p className="intersection-message">SUMO reports no signalized intersections in this network.</p>}
+      {snapshot?.intersections.length > 0 && (
+        <div className="intersection-cards">
+          {snapshot.intersections.map((intersection) => (
+            <article className="intersection-card" key={intersection.intersection_id}>
+              <div className="intersection-card-title">
+                <h3>{intersection.intersection_id}</h3>
+                <span className="intersection-live">SUMO signal</span>
+              </div>
+              <dl>
+                <div><dt>Signal state</dt><dd className="signal-state">{intersection.signal_state || "Unavailable"}</dd></div>
+                <div><dt>Phase</dt><dd>{Number.isInteger(intersection.phase_index) ? intersection.phase_index : "Unavailable"}</dd></div>
+                <div><dt>Phase duration</dt><dd>{Number.isFinite(Number(intersection.phase_duration_s)) ? `${Number(intersection.phase_duration_s).toFixed(1)} s` : "Unavailable"}</dd></div>
+                <div><dt>Vehicles on incoming edges</dt><dd>{Number.isFinite(Number(intersection.vehicle_count)) ? intersection.vehicle_count : "Unavailable"}</dd></div>
+              </dl>
+              <p className="intersection-method">Counted once per vehicle across: {intersection.incoming_edge_ids?.join(", ") || "no incoming external edges"}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+});
+
 // City grid visualization
 function CityGrid() {
   const centerLat = 16.9891;
@@ -345,18 +467,27 @@ function TrafficSignals() {
 // Main application
 function App() {
   const [metrics, setMetrics] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [simulationStatus, setSimulationStatus] = useState(null);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState("");
+  const [activeSimulationId, setActiveSimulationId] = useState(null);
   const [actionInProgress, setActionInProgress] = useState("");
   const [simulationError, setSimulationError] = useState("");
   const [history, setHistory] = useState([]);
-  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [edgeSnapshot, setEdgeSnapshot] = useState(null);
+  const [edgeLoading, setEdgeLoading] = useState(true);
+  const [edgeError, setEdgeError] = useState("");
+  const [edgeIds, setEdgeIds] = useState([]);
+  const [intersectionSnapshot, setIntersectionSnapshot] = useState(null);
+  const [intersectionLoading, setIntersectionLoading] = useState(true);
+  const [intersectionError, setIntersectionError] = useState("");
   const actionLock = useRef(false);
   const historyRef = useRef([]);
+  const activeSimulationIdRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -365,14 +496,34 @@ function App() {
     let controller;
     const poll = async () => {
       if (!active || inFlight) return;
+      const simulationIdAtRequest = activeSimulationIdRef.current;
       inFlight = true;
       controller = new AbortController();
       try {
         const response = await fetch("/api/simulation/status", { signal: controller.signal });
         if (!response.ok) throw new Error(`Status request failed with HTTP ${response.status}`);
         const data = await response.json();
-        if (active) setSimulationStatus((current) => current?.status === data.status && current?.error === data.error && current?.simulation_id === data.simulation_id && current?.exit_code === data.exit_code ? current : data);
-        if (active) setStatusError("");
+        if (active && simulationIdAtRequest === activeSimulationIdRef.current) {
+          if (activeSimulationIdRef.current && data.simulation_id !== activeSimulationIdRef.current) {
+            activeSimulationIdRef.current = null;
+            setActiveSimulationId(null);
+            setMetrics(null);
+            setLoading(false);
+            setError("");
+            historyRef.current = [];
+            setHistory([]);
+            setHistoryLoading(false);
+            setHistoryError("");
+            setEdgeSnapshot(null);
+            setEdgeLoading(false);
+            setEdgeError("");
+            setIntersectionSnapshot(null);
+            setIntersectionLoading(false);
+            setIntersectionError("");
+          }
+          setSimulationStatus((current) => current?.status === data.status && current?.error === data.error && current?.simulation_id === data.simulation_id && current?.exit_code === data.exit_code ? current : data);
+          setStatusError("");
+        }
       } catch (fetchError) {
         if (active && fetchError.name !== "AbortError") setStatusError(fetchError.message || "Please check the backend connection.");
       } finally {
@@ -392,10 +543,131 @@ function App() {
   }, []);
 
   useEffect(() => {
+    const requestedSimulationId = activeSimulationId;
     let active = true;
     let inFlight = false;
     let timerId;
     let controller;
+    if (!requestedSimulationId) {
+      const loadEdgeCatalogue = async () => {
+        controller = new AbortController();
+        try {
+          const response = await fetch("/api/traffic/edges/latest", { signal: controller.signal });
+          if (!response.ok) throw new Error(`Edge traffic request failed with HTTP ${response.status}`);
+          const data = await response.json();
+          if (!Array.isArray(data.edge_ids)) throw new Error("Edge response did not contain the SUMO edge catalogue.");
+          if (active && activeSimulationIdRef.current === null) {
+            setEdgeIds(data.edge_ids);
+            setEdgeError("");
+          }
+        } catch (fetchError) {
+          if (active && fetchError.name !== "AbortError") setEdgeError(fetchError.message || "Please check the backend connection.");
+        } finally {
+          if (active) setEdgeLoading(false);
+        }
+      };
+      loadEdgeCatalogue();
+      return () => {
+        active = false;
+        controller?.abort();
+      };
+    }
+
+    const poll = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      controller = new AbortController();
+      try {
+        const response = await fetch("/api/traffic/edges/latest", { signal: controller.signal });
+        if (!response.ok) throw new Error(`Edge traffic request failed with HTTP ${response.status}`);
+        const data = await response.json();
+        if (!data || !Array.isArray(data.edge_ids) || !(data.metrics === null || (
+          typeof data.metrics === "object" &&
+          Number.isFinite(Number(data.metrics.simulation_time)) &&
+          Array.isArray(data.metrics.edges) &&
+          data.metrics.edges.every((edge) => edge && typeof edge.edge_id === "string")
+        ))) {
+          throw new Error("Edge traffic response did not contain a valid metrics snapshot.");
+        }
+        if (active && activeSimulationIdRef.current === requestedSimulationId && data.simulation_id === requestedSimulationId) {
+          setEdgeIds(data.edge_ids);
+          const snapshot = data.metrics?.simulation_id === requestedSimulationId ? data.metrics : null;
+          setEdgeSnapshot((current) => sameEdgeSnapshot(current, snapshot) ? current : snapshot);
+          setEdgeError("");
+        }
+      } catch (fetchError) {
+        if (active && activeSimulationIdRef.current === requestedSimulationId && fetchError.name !== "AbortError") setEdgeError(fetchError.message || "Please check the backend connection.");
+      } finally {
+        inFlight = false;
+        if (active) {
+          setEdgeLoading(false);
+          timerId = window.setTimeout(poll, 2000);
+        }
+      }
+    };
+    poll();
+    return () => {
+      active = false;
+      window.clearTimeout(timerId);
+      controller?.abort();
+    };
+  }, [activeSimulationId]);
+
+  useEffect(() => {
+    const requestedSimulationId = activeSimulationId;
+    let active = true;
+    let inFlight = false;
+    let timerId;
+    let controller;
+    if (!requestedSimulationId) {
+      return () => { active = false; };
+    }
+    const poll = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      controller = new AbortController();
+      try {
+        const response = await fetch("/api/intersections/latest", { signal: controller.signal });
+        if (!response.ok) throw new Error(`Intersection request failed with HTTP ${response.status}`);
+        const data = await response.json();
+        if (!data || !(data.metrics === null || (
+          typeof data.metrics === "object" &&
+          Number.isFinite(Number(data.metrics.simulation_time)) &&
+          Array.isArray(data.metrics.intersections) &&
+          data.metrics.intersections.every((item) => item && typeof item.intersection_id === "string")
+        ))) throw new Error("Intersection response did not contain a valid snapshot.");
+        if (active && activeSimulationIdRef.current === requestedSimulationId && data.simulation_id === requestedSimulationId) {
+          const snapshot = data.metrics?.simulation_id === requestedSimulationId ? data.metrics : null;
+          setIntersectionSnapshot(snapshot);
+          setIntersectionError("");
+        }
+      } catch (fetchError) {
+        if (active && activeSimulationIdRef.current === requestedSimulationId && fetchError.name !== "AbortError") setIntersectionError(fetchError.message || "Please check the backend connection.");
+      } finally {
+        inFlight = false;
+        if (active) {
+          setIntersectionLoading(false);
+          timerId = window.setTimeout(poll, 2000);
+        }
+      }
+    };
+    poll();
+    return () => {
+      active = false;
+      window.clearTimeout(timerId);
+      controller?.abort();
+    };
+  }, [activeSimulationId]);
+
+  useEffect(() => {
+    const requestedSimulationId = activeSimulationId;
+    let active = true;
+    let inFlight = false;
+    let timerId;
+    let controller;
+    if (!requestedSimulationId) {
+      return () => { active = false; };
+    }
     const poll = async () => {
       if (!active || inFlight) return;
       inFlight = true;
@@ -404,13 +676,13 @@ function App() {
         const response = await fetch("/api/metrics/latest", { signal: controller.signal });
         if (!response.ok) throw new Error(`Metrics request failed with HTTP ${response.status}`);
         const data = await response.json();
-        if (active) {
-          if (data.metrics !== null && typeof data.metrics !== "object") throw new Error("Metrics response did not contain a metrics object.");
+        if (active && activeSimulationIdRef.current === requestedSimulationId && data.simulation_id === requestedSimulationId) {
+          if (data.metrics !== null && (typeof data.metrics !== "object" || data.metrics.simulation_id !== requestedSimulationId)) throw new Error("Metrics response did not match the active simulation.");
           setMetrics((current) => sameMetrics(current, data.metrics) ? current : data.metrics);
           setError("");
         }
       } catch (fetchError) {
-        if (active && fetchError.name !== "AbortError") setError(fetchError.message || "Please check the backend connection.");
+        if (active && activeSimulationIdRef.current === requestedSimulationId && fetchError.name !== "AbortError") setError(fetchError.message || "Please check the backend connection.");
       } finally {
         inFlight = false;
         if (active) {
@@ -425,13 +697,17 @@ function App() {
       window.clearTimeout(timerId);
       controller?.abort();
     };
-  }, []);
+  }, [activeSimulationId]);
 
   useEffect(() => {
+    const requestedSimulationId = activeSimulationId;
     let active = true;
     let inFlight = false;
     let timerId;
     let controller;
+    if (!requestedSimulationId) {
+      return () => { active = false; };
+    }
     const poll = async () => {
       if (!active || inFlight) return;
       inFlight = true;
@@ -441,13 +717,16 @@ function App() {
         if (!response.ok) throw new Error(`History request failed with HTTP ${response.status}`);
         const data = await response.json();
         if (!Array.isArray(data.metrics)) throw new Error("History response did not contain a metrics array.");
-        if (active && !sameHistorySummary(historyRef.current, data.metrics)) {
-          historyRef.current = data.metrics;
-          setHistory(data.metrics);
+        if (active && activeSimulationIdRef.current === requestedSimulationId && data.simulation_id === requestedSimulationId) {
+          if (data.metrics.some((snapshot) => snapshot.simulation_id !== requestedSimulationId)) throw new Error("History response contained data from another simulation.");
+          if (!sameHistorySummary(historyRef.current, data.metrics)) {
+            historyRef.current = data.metrics;
+            setHistory(data.metrics);
+          }
+          setHistoryError("");
         }
-        if (active) setHistoryError("");
       } catch (fetchError) {
-        if (active && fetchError.name !== "AbortError") setHistoryError(fetchError.message || "Please check the backend connection.");
+        if (active && activeSimulationIdRef.current === requestedSimulationId && fetchError.name !== "AbortError") setHistoryError(fetchError.message || "Please check the backend connection.");
       } finally {
         inFlight = false;
         if (active) {
@@ -462,7 +741,7 @@ function App() {
       window.clearTimeout(timerId);
       controller?.abort();
     };
-  }, []);
+  }, [activeSimulationId]);
 
   const handleSimulationAction = async (action) => {
     if (actionLock.current) return;
@@ -470,6 +749,26 @@ function App() {
     actionLock.current = true;
     setActionInProgress(action);
     setSimulationError("");
+    let startedSimulationId = null;
+
+    if (action === "run") {
+      activeSimulationIdRef.current = null;
+      setActiveSimulationId(null);
+      setStatusError("");
+      setMetrics(null);
+      setLoading(true);
+      setError("");
+      historyRef.current = [];
+      setHistory([]);
+      setHistoryLoading(true);
+      setHistoryError("");
+      setEdgeSnapshot(null);
+      setEdgeLoading(true);
+      setEdgeError("");
+      setIntersectionSnapshot(null);
+      setIntersectionLoading(true);
+      setIntersectionError("");
+    }
 
     try {
       const response = await fetch(`/api/simulation/${action}`, { method: "POST" });
@@ -484,16 +783,29 @@ function App() {
         throw new Error(data.detail || data.error || `Request failed with HTTP ${response.status}`);
       }
 
+      if (action === "run") {
+        if (typeof data.simulation_id !== "string") throw new Error("Simulation start response did not include a simulation ID.");
+        startedSimulationId = data.simulation_id;
+        activeSimulationIdRef.current = startedSimulationId;
+        setActiveSimulationId(startedSimulationId);
+      }
       setSimulationStatus(data);
       const statusResponse = await fetch("/api/simulation/status");
       if (!statusResponse.ok) {
         throw new Error(`Status request failed with HTTP ${statusResponse.status}`);
       }
-      setSimulationStatus(await statusResponse.json());
+      const statusData = await statusResponse.json();
+      if (action !== "run" || statusData.simulation_id === startedSimulationId) setSimulationStatus(statusData);
       setStatusError("");
     } catch (actionError) {
       setSimulationError(actionError.message || "Please check the backend connection.");
     } finally {
+      if (action === "run" && !startedSimulationId) {
+        setLoading(false);
+        setHistoryLoading(false);
+        setEdgeLoading(false);
+        setIntersectionLoading(false);
+      }
       actionLock.current = false;
       setActionInProgress("");
     }
@@ -518,11 +830,15 @@ function App() {
       </header>
 
       {/* Dashboard Statistics */}
-      <DashboardStats metrics={metrics} loading={loading} error={error} />
+      <DashboardStats metrics={metrics ?? INITIAL_METRICS} loading={loading} error={error} />
 
       <CongestionStatus metrics={metrics} />
 
       <MetricsHistory history={history} loading={historyLoading} error={historyError} />
+
+      <EdgeTrafficPanel snapshot={edgeSnapshot} edgeIds={edgeIds} loading={edgeLoading} error={edgeError} />
+
+      <IntersectionMonitoring snapshot={intersectionSnapshot} loading={intersectionLoading} error={intersectionError} />
 
       {/* Simulation Controls */}
       <section className="simulation-controls" aria-label="Simulation controls">
