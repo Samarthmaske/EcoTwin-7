@@ -1,0 +1,40 @@
+EcoTwin - Week 1, Week 2 & Mid-Project Review Audit Report
+
+Project: Project 3 - "EcoTwin": Reinforcement Learning for Urban Carbon Dispersal
+Role: Senior QA Automation & Debugging Engineer (integration & Mid-Review sign-off)
+Branch: samarth-maske (synced with origin/main 2528c37 and origin/srujith 87d390c)
+Date: 2026-12-29
+Overall Automated Mid-Review Status: PASS (66/66 pytest, 0 warnings; 8/8 vitest across 3 test files)
+
+1. Milestone Checklist vs. Official Project Specification
+- Week 1 | Backend & ML (Simulation Setup): DONE (1 non-blocking topology note)
+  Evidence: grid.sumocfg, grid.net.xml, grid.rou.xml (emissionClass="HBEFA3/PC_G_EU4"), Backend/sumo_files/grid.*, EcoTwin_SUMO_MainTech.ipynb (Return code 0), tests/test_sumo_*.py
+- Week 1 | Frontend (Map Scaffolding): DONE
+  Evidence: frontend/src/App.jsx (MapContainer, TileLayer, CityGrid, Intersections, TrafficSignals), __tests__/mapRender.test.jsx
+- Week 2 | Backend & ML (RL Environment): DONE
+  Evidence: Backend/app/rl/reward.py, Backend/app/rl/sumo_env.py (EcoTwinSumoEnv), tests/test_gym_env_contract.py, tests/test_mid_review_audit.py
+- Week 2 | Backend API (FastAPI & WebSockets): DONE
+  Evidence: Backend/app/main.py (@app.websocket("/ws/simulation") + Phase 6/7 REST routes), Backend/app/services/metrics_store.py (set_latest_tick/get_latest_tick), Backend/app/services/simulation_runner.py (_collect_live_tick)
+- Week 2 | Frontend (Live Render): DONE
+  Evidence: frontend/src/App.jsx (<LiveVehicles /> rendering CO2-colored <CircleMarker> dots + live CO2 card), __tests__/liveVehicleStream.test.jsx, __tests__/midReviewMemoryCheck.test.jsx
+- Mid-Project Review | Backend & ML (Simulation Audit): PASS (offline mocked CI verified)
+  Evidence: tests/test_mid_review_audit.py (4/4), tests/test_ws_stream_contract.py (6/6), tests/test_traci_extraction.py (17/17), tests/test_sumo_tick_pipeline.py (2/2)
+- Mid-Project Review | Frontend (Rendering Check): PASS
+  Evidence: __tests__/midReviewMemoryCheck.test.jsx (2/2) - 200 streamed ticks with bounded DOM count (12 + 3 = 15 markers), 5x mount/unmount closing 5/5 WebSockets and clearing polling timers
+
+2. Verified Test Outputs (2026-12-29)
+- Backend (.\.venv\Scripts\python.exe -m pytest -v):
+  Environment: win32 -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+  Result: 66 passed in 1.12s (0 failed, 0 skipped, 0 warnings).
+- Frontend (npm --prefix __tests__ test):
+  Runner: vitest run (v3.2.7, jsdom)
+  Result: Test Files 3 passed (3), Tests 8 passed (8) (Duration 2.62s).
+  - liveVehicleStream.test.jsx: 3 passed (58ms)
+  - mapRender.test.jsx: 3 passed (433ms)
+  - midReviewMemoryCheck.test.jsx: 2 passed (762ms)
+
+3. Open Follow-Up Notes (Non-Blocking for Mid-Review)
+- SUMO topology typo (grid.edg.xml / grid.net.xml): Edge e_11_12 has from="n11" to="n21" instead of to="n12" (duplicating e_11_21). Left unmodified so grid.edg.xml and compiled grid.net.xml stay in sync because netconvert is not installed locally. Fix when SUMO is available: set to="n12" in grid.edg.xml, re-run netconvert, and copy to Backend/sumo_files/.
+- Live binary check: This Windows sandbox has no local sumo/netconvert binary; CI audit tests verify all SUMO/RL/WebSocket flows deterministically via mocked TraCI. Live SUMO execution is backed by EcoTwin_SUMO_MainTech.ipynb (Return code 0) and Backend/README.md.
+- Vite /ws dev proxy: Add a /ws proxy entry alongside /api in frontend/vite.config.js for manual local end-to-end runs.
+- Next milestones (Week 3): PPO/DQN training with Ray RLlib, dynamic carbon heatmap overlay layer on the React map, and Docker reproducibility checks.
