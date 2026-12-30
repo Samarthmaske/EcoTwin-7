@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from app.services.metrics_store import add_edge_metrics, add_intersection_metrics, add_metrics, clear_metrics
+from app.services.metrics_store import add_edge_metrics, add_emissions, add_intersection_metrics, add_metrics, clear_metrics
 from app.services.simulation_config import SUMO_CONFIG_PATH, get_simulation_config_status
 
 
@@ -77,6 +77,58 @@ def _collect_metrics(traci: Any, network_length_km: float) -> dict[str, Any]:
     }
 
 
+def _collect_emissions(
+    traci: Any,
+    simulation_time: float,
+    cumulative_mg: float | None,
+    emission_classes: set[str],
+    classified_vehicle_ids: set[str],
+) -> tuple[dict[str, Any], float | None]:
+    """Aggregate SUMO's last-step vehicle CO2 rates and integrate over deltaT."""
+    vehicle_ids = traci.vehicle.getIDList()
+    rates: list[float] = []
+    unavailable_count = 0
+    for vehicle_id in vehicle_ids:
+        try:
+            if vehicle_id not in classified_vehicle_ids:
+                emission_classes.add(str(traci.vehicle.getEmissionClass(vehicle_id)))
+                classified_vehicle_ids.add(vehicle_id)
+            rate = float(traci.vehicle.getCO2Emission(vehicle_id))
+            if not math.isfinite(rate) or rate < 0:
+                unavailable_count += 1
+            else:
+                rates.append(rate)
+        except Exception:
+            unavailable_count += 1
+    complete = unavailable_count == 0
+    rate_sum = sum(rates) if complete else None
+    delta_t: float | None = None
+    try:
+        delta_t = float(traci.simulation.getDeltaT())
+    except (TypeError, ValueError, AttributeError):
+        delta_t = None
+    if complete and rate_sum is not None:
+        if delta_t is None or not math.isfinite(delta_t) or delta_t <= 0:
+            complete = False
+            rate_sum = None
+            cumulative_mg = None
+        elif cumulative_mg is not None:
+            cumulative_mg += rate_sum * delta_t
+    elif not complete:
+        cumulative_mg = None
+    snapshot = {
+        "simulation_time": simulation_time,
+        "emission_rate_mg_per_s": rate_sum,
+        "cumulative_emissions_g": cumulative_mg / 1000 if cumulative_mg is not None else None,
+        "measurement_status": "available" if complete else "unavailable",
+        "unavailable_vehicle_count": unavailable_count,
+        "active_vehicle_count": len(vehicle_ids),
+        "step_length_s": delta_t,
+        "emission_classes": sorted(emission_classes),
+    }
+    return snapshot, cumulative_mg
+
+
 def _collect_edge_metrics(traci: Any, edge_ids: list[str], simulation_time: float) -> dict[str, Any]:
     """Collect a consistent per-edge snapshot using the worker-owned TraCI session."""
     edges = []
@@ -132,13 +184,24 @@ def _run_worker(simulation_id: str) -> None:
         step_delay_seconds = _get_step_delay_seconds()
         sumo_binary = "sumo-gui" if os.environ.get("ECOTWIN_SUMO_GUI", "").lower() in {"1", "true", "yes"} else "sumo"
         traci.start([sumo_binary, "-c", str(SUMO_CONFIG_PATH.resolve())])
+        cumulative_emissions_mg: float | None = 0.0
+        emission_classes: set[str] = set()
+        classified_vehicle_ids: set[str] = set()
         edge_ids = [edge_id for edge_id in traci.edge.getIDList() if not edge_id.startswith(":")]
         while True:
             if _stop_event.is_set():
                 break
             traci.simulationStep()
             metrics = _collect_metrics(traci, network_length_km)
+            emissions, cumulative_emissions_mg = _collect_emissions(
+                traci,
+                metrics["simulation_time"],
+                cumulative_emissions_mg,
+                emission_classes,
+                classified_vehicle_ids,
+            )
             add_metrics(metrics, simulation_id)
+            add_emissions(emissions, simulation_id)
             add_edge_metrics(_collect_edge_metrics(traci, edge_ids, metrics["simulation_time"]), simulation_id)
             add_intersection_metrics(_collect_intersection_metrics(traci, metrics["simulation_time"]), simulation_id)
             if traci.simulation.getMinExpectedNumber() == 0:

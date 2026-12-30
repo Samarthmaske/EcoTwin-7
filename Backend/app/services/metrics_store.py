@@ -10,6 +10,8 @@ _lock = threading.Lock()
 _history: deque[dict[str, Any]] = deque(maxlen=MAX_METRICS_HISTORY)
 _latest_edge_metrics: dict[str, Any] | None = None
 _latest_intersection_metrics: dict[str, Any] | None = None
+_emissions_history: deque[dict[str, Any]] = deque(maxlen=MAX_METRICS_HISTORY)
+_latest_emissions: dict[str, Any] | None = None
 _current_simulation_id: str | None = None
 
 
@@ -85,11 +87,33 @@ def get_current_simulation_id() -> str | None:
         return _current_simulation_id
 
 
+def add_emissions(snapshot: dict[str, Any], simulation_id: str) -> None:
+    """Store an emissions snapshot and bounded per-run history."""
+    global _latest_emissions
+    with _lock:
+        stored = {**snapshot, "simulation_id": simulation_id}
+        _latest_emissions = stored
+        _emissions_history.append(stored)
+
+
+def get_emissions_latest() -> dict[str, Any] | None:
+    with _lock:
+        return dict(_latest_emissions) if _latest_emissions is not None else None
+
+
+def get_emissions_history(limit: int | None = None) -> list[dict[str, Any]]:
+    with _lock:
+        snapshots = list(_emissions_history)
+        return [dict(item) for item in (snapshots[-limit:] if limit is not None else snapshots)]
+
+
 def clear_metrics(simulation_id: str | None = None) -> None:
     """Clear stored snapshots when a new simulation starts."""
-    global _latest_edge_metrics, _latest_intersection_metrics, _current_simulation_id
+    global _latest_edge_metrics, _latest_intersection_metrics, _latest_emissions, _current_simulation_id
     with _lock:
         _history.clear()
         _latest_edge_metrics = None
         _latest_intersection_metrics = None
+        _latest_emissions = None
+        _emissions_history.clear()
         _current_simulation_id = simulation_id

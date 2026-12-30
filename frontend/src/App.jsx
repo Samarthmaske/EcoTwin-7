@@ -26,6 +26,14 @@ const INITIAL_METRICS = {
   vehicle_density_vehicles_per_km: 0
 };
 
+function sameEmissionSnapshot(previous, next) {
+  return previous === next || Boolean(previous && next && ["simulation_time", "emission_rate_mg_per_s", "cumulative_emissions_g", "measurement_status", "unavailable_vehicle_count", "active_vehicle_count"].every((key) => previous[key] === next[key]));
+}
+
+function sameEmissionHistory(previous, next) {
+  return previous.length === next.length && previous.every((item, index) => sameEmissionSnapshot(item, next[index]));
+}
+
 function classifyCongestion(metrics) {
   const speed = Number(metrics?.average_speed_kmh);
   const density = Number(metrics?.vehicle_density_vehicles_per_km);
@@ -97,7 +105,7 @@ function sameMetrics(previous, next) {
     .every((field) => previous[field] === next[field]);
 }
 
-const DashboardStats = memo(function DashboardStats({ metrics, loading, error }) {
+const DashboardStats = memo(function DashboardStats({ metrics, emissions, loading, error }) {
   const stats = [
     {
       title: "Total Vehicles",
@@ -119,8 +127,8 @@ const DashboardStats = memo(function DashboardStats({ metrics, loading, error })
     },
     {
       title: "CO₂ Emissions",
-      value: "Unavailable",
-      unit: "Not provided by the backend API",
+      value: emissions?.measurement_status === "available" && Number.isFinite(emissions.emission_rate_mg_per_s) ? `${emissions.emission_rate_mg_per_s.toFixed(1)} mg/s` : "Unavailable",
+      unit: emissions?.measurement_status === "available" && Number.isFinite(emissions.cumulative_emissions_g) ? `${emissions.cumulative_emissions_g.toFixed(3)} g cumulative` : "Cumulative: unavailable",
       icon: "🌱"
     }
   ];
@@ -224,6 +232,18 @@ const MetricsHistory = memo(function MetricsHistory({ history, loading, error })
           <HistoryChart title="Average Speed vs Simulation Time" unit="km/h" snapshots={history} valueKey="average_speed_kmh" color="#3187c8" />
         </div>
       )}
+    </section>
+  );
+});
+
+const EmissionsHistory = memo(function EmissionsHistory({ emissionsHistory, error }) {
+  const valid = emissionsHistory.filter((item) => item.measurement_status === "available" && Number.isFinite(item.cumulative_emissions_g));
+  return (
+    <section className="history-section" aria-labelledby="emissions-history-title">
+      <div className="history-heading"><div><h2 id="emissions-history-title">CO₂ emissions history</h2><p>Measured cumulative CO₂ over simulation time.</p></div></div>
+      {error && <p className="history-error" role="alert">Could not load emissions history: {error}</p>}
+      {!error && valid.length === 0 && <p className="history-message">CO₂ measurements are unavailable for this simulation.</p>}
+      {valid.length > 0 && <div className="history-grid"><HistoryChart title="Cumulative CO₂ vs Simulation Time" unit="g CO₂" snapshots={valid} valueKey="cumulative_emissions_g" color="#16845b" /></div>}
     </section>
   );
 });
@@ -485,6 +505,9 @@ function App() {
   const [intersectionSnapshot, setIntersectionSnapshot] = useState(null);
   const [intersectionLoading, setIntersectionLoading] = useState(true);
   const [intersectionError, setIntersectionError] = useState("");
+  const [emissions, setEmissions] = useState(null);
+  const [emissionsHistory, setEmissionsHistory] = useState([]);
+  const [emissionsError, setEmissionsError] = useState("");
   const actionLock = useRef(false);
   const historyRef = useRef([]);
   const activeSimulationIdRef = useRef(null);
@@ -520,6 +543,9 @@ function App() {
             setIntersectionSnapshot(null);
             setIntersectionLoading(false);
             setIntersectionError("");
+            setEmissions(null);
+            setEmissionsHistory([]);
+            setEmissionsError("");
           }
           setSimulationStatus((current) => current?.status === data.status && current?.error === data.error && current?.simulation_id === data.simulation_id && current?.exit_code === data.exit_code ? current : data);
           setStatusError("");
@@ -673,16 +699,29 @@ function App() {
       inFlight = true;
       controller = new AbortController();
       try {
-        const response = await fetch("/api/metrics/latest", { signal: controller.signal });
+        const [response, emissionResponse] = await Promise.all([
+          fetch("/api/metrics/latest", { signal: controller.signal }),
+          fetch("/api/emissions/latest", { signal: controller.signal })
+        ]);
         if (!response.ok) throw new Error(`Metrics request failed with HTTP ${response.status}`);
+        if (!emissionResponse.ok) throw new Error(`Emissions request failed with HTTP ${emissionResponse.status}`);
         const data = await response.json();
+        const emissionData = await emissionResponse.json();
         if (active && activeSimulationIdRef.current === requestedSimulationId && data.simulation_id === requestedSimulationId) {
           if (data.metrics !== null && (typeof data.metrics !== "object" || data.metrics.simulation_id !== requestedSimulationId)) throw new Error("Metrics response did not match the active simulation.");
           setMetrics((current) => sameMetrics(current, data.metrics) ? current : data.metrics);
           setError("");
         }
+        if (active && activeSimulationIdRef.current === requestedSimulationId && emissionData.simulation_id === requestedSimulationId) {
+          if (emissionData.emissions !== null && emissionData.emissions.simulation_id !== requestedSimulationId) throw new Error("Emissions response did not match the active simulation.");
+          setEmissions((current) => sameEmissionSnapshot(current, emissionData.emissions) ? current : emissionData.emissions);
+          setEmissionsError("");
+        }
       } catch (fetchError) {
-        if (active && activeSimulationIdRef.current === requestedSimulationId && fetchError.name !== "AbortError") setError(fetchError.message || "Please check the backend connection.");
+        if (active && activeSimulationIdRef.current === requestedSimulationId && fetchError.name !== "AbortError") {
+          setError(fetchError.message || "Please check the backend connection.");
+          setEmissionsError(fetchError.message || "Please check the backend connection.");
+        }
       } finally {
         inFlight = false;
         if (active) {
@@ -713,9 +752,14 @@ function App() {
       inFlight = true;
       controller = new AbortController();
       try {
-        const response = await fetch("/api/metrics/history", { signal: controller.signal });
+        const [response, emissionResponse] = await Promise.all([
+          fetch("/api/metrics/history", { signal: controller.signal }),
+          fetch("/api/emissions/history", { signal: controller.signal })
+        ]);
         if (!response.ok) throw new Error(`History request failed with HTTP ${response.status}`);
+        if (!emissionResponse.ok) throw new Error(`Emissions history request failed with HTTP ${emissionResponse.status}`);
         const data = await response.json();
+        const emissionData = await emissionResponse.json();
         if (!Array.isArray(data.metrics)) throw new Error("History response did not contain a metrics array.");
         if (active && activeSimulationIdRef.current === requestedSimulationId && data.simulation_id === requestedSimulationId) {
           if (data.metrics.some((snapshot) => snapshot.simulation_id !== requestedSimulationId)) throw new Error("History response contained data from another simulation.");
@@ -724,9 +768,15 @@ function App() {
             setHistory(data.metrics);
           }
           setHistoryError("");
+          if (emissionData.simulation_id !== requestedSimulationId || !Array.isArray(emissionData.emissions) || emissionData.emissions.some((item) => item.simulation_id !== requestedSimulationId)) throw new Error("Emissions history did not match the active simulation.");
+          setEmissionsHistory((current) => sameEmissionHistory(current, emissionData.emissions) ? current : emissionData.emissions);
+          setEmissionsError("");
         }
       } catch (fetchError) {
-        if (active && activeSimulationIdRef.current === requestedSimulationId && fetchError.name !== "AbortError") setHistoryError(fetchError.message || "Please check the backend connection.");
+        if (active && activeSimulationIdRef.current === requestedSimulationId && fetchError.name !== "AbortError") {
+          setHistoryError(fetchError.message || "Please check the backend connection.");
+          setEmissionsError(fetchError.message || "Please check the backend connection.");
+        }
       } finally {
         inFlight = false;
         if (active) {
@@ -768,6 +818,9 @@ function App() {
       setIntersectionSnapshot(null);
       setIntersectionLoading(true);
       setIntersectionError("");
+      setEmissions(null);
+      setEmissionsHistory([]);
+      setEmissionsError("");
     }
 
     try {
@@ -830,11 +883,13 @@ function App() {
       </header>
 
       {/* Dashboard Statistics */}
-      <DashboardStats metrics={metrics ?? INITIAL_METRICS} loading={loading} error={error} />
+      <DashboardStats metrics={metrics ?? INITIAL_METRICS} emissions={emissions} loading={loading} error={error} />
 
       <CongestionStatus metrics={metrics} />
 
       <MetricsHistory history={history} loading={historyLoading} error={historyError} />
+
+      <EmissionsHistory emissionsHistory={emissionsHistory} error={emissionsError} />
 
       <EdgeTrafficPanel snapshot={edgeSnapshot} edgeIds={edgeIds} loading={edgeLoading} error={edgeError} />
 

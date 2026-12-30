@@ -1,6 +1,6 @@
 
 from fastapi import FastAPI, HTTPException, Query
-from app.services.metrics_store import get_current_simulation_id, get_latest_edge_metrics, get_latest_intersection_metrics, get_latest_metrics, get_metrics_history
+from app.services.metrics_store import get_current_simulation_id, get_emissions_history, get_emissions_latest, get_latest_edge_metrics, get_latest_intersection_metrics, get_latest_metrics, get_metrics_history
 from app.services.simulation_config import get_external_edge_ids, get_simulation_config_status
 from app.services.simulation_runner import get_simulation_status, start_simulation, stop_simulation
 
@@ -89,3 +89,17 @@ def latest_intersection_metrics():
             "message": "No intersection metrics have been collected yet.",
         }
     return {"simulation_id": snapshot.get("simulation_id"), "metrics": snapshot}
+
+
+@app.get("/api/emissions/latest")
+def latest_emissions():
+    snapshot = get_emissions_latest()
+    if snapshot is None:
+        return {"simulation_id": get_current_simulation_id(), "emissions": None, "message": "No CO₂ measurements have been collected yet."}
+    return {"simulation_id": snapshot["simulation_id"], "emissions": snapshot}
+
+
+@app.get("/api/emissions/history")
+def emissions_history(limit: int | None = Query(default=None, ge=1, le=10_000)):
+    snapshots = get_emissions_history(limit)
+    return {"simulation_id": get_current_simulation_id(), "emissions": snapshots, "count": len(snapshots)}
