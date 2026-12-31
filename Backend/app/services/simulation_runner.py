@@ -5,9 +5,17 @@ import math
 import threading
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from app.services.metrics_store import add_edge_metrics, add_emissions, add_intersection_metrics, add_metrics, clear_metrics
+from app.services.episode_metrics_store import store_episode_summary
+from app.services.episode_telemetry import EpisodeTelemetry
+from app.services.q_learning import LearningParameters, QLearningAgent
+from app.services.rl_controller import RLEpisodeController, validate_live_signal
+from app.services.rl_metrics_store import add_rl_metric, clear_rl_metrics
+from app.services.rl_policy import PolicyStore
+from app.services.rl_environment import REWARD_V1, STATE_V1, RewardConfiguration, StateRepresentation
 from app.services.simulation_config import SUMO_CONFIG_PATH, get_simulation_config_status
 
 
@@ -174,16 +182,38 @@ def _collect_intersection_metrics(traci: Any, simulation_time: float) -> dict[st
     return {"simulation_time": simulation_time, "intersections": intersections}
 
 
-def _run_worker(simulation_id: str) -> None:
+def _run_worker(
+    simulation_id: str,
+    mode: str = "dashboard",
+    seed: int | None = None,
+    rl_session: RLEpisodeController | None = None,
+    policy_store: PolicyStore | None = None,
+) -> None:
     global _status, _exit_code, _error, _stop_requested, _active
     traci = None
     error_message: str | None = None
+    simulation_completed = False
+    telemetry: EpisodeTelemetry | None = None
     try:
         traci, sumolib = _load_sumo_tools()
         network_length_km = _network_length_km(sumolib)
+        comparison_end_time = (
+            get_simulation_config_status().get("simulation_end")
+            if mode in {"fixed_baseline", "training", "evaluation"}
+            else None
+        )
         step_delay_seconds = _get_step_delay_seconds()
         sumo_binary = "sumo-gui" if os.environ.get("ECOTWIN_SUMO_GUI", "").lower() in {"1", "true", "yes"} else "sumo"
-        traci.start([sumo_binary, "-c", str(SUMO_CONFIG_PATH.resolve())])
+        sumo_args = [sumo_binary, "-c", str(SUMO_CONFIG_PATH.resolve())]
+        if seed is not None:
+            sumo_args.extend(("--seed", str(seed)))
+        traci.start(sumo_args)
+        if rl_session is not None:
+            validate_live_signal(traci)
+            rl_session.initialize(traci)
+        if mode in {"fixed_baseline", "training", "evaluation"}:
+            telemetry = EpisodeTelemetry(simulation_id, mode, seed)
+            telemetry.initialize(traci)
         cumulative_emissions_mg: float | None = 0.0
         emission_classes: set[str] = set()
         classified_vehicle_ids: set[str] = set()
@@ -192,6 +222,17 @@ def _run_worker(simulation_id: str) -> None:
             if _stop_event.is_set():
                 break
             traci.simulationStep()
+            if rl_session is not None:
+                for rl_metric in rl_session.on_step(traci):
+                    add_rl_metric(rl_metric)
+                    if (
+                        mode == "training"
+                        and rl_metric.get("kind") == "reward"
+                        and rl_metric.get("q_value_after_update") is not None
+                        and policy_store is not None
+                    ):
+                        # Atomic latest-policy writes make completed transition updates recoverable on interruption.
+                        policy_store.save_agent(rl_session.agent)
             metrics = _collect_metrics(traci, network_length_km)
             emissions, cumulative_emissions_mg = _collect_emissions(
                 traci,
@@ -202,15 +243,35 @@ def _run_worker(simulation_id: str) -> None:
             )
             add_metrics(metrics, simulation_id)
             add_emissions(emissions, simulation_id)
+            if telemetry is not None:
+                telemetry.observe(traci, metrics, emissions)
             add_edge_metrics(_collect_edge_metrics(traci, edge_ids, metrics["simulation_time"]), simulation_id)
             add_intersection_metrics(_collect_intersection_metrics(traci, metrics["simulation_time"]), simulation_id)
+            if comparison_end_time is not None and metrics["simulation_time"] >= float(comparison_end_time):
+                simulation_completed = True
+                break
             if traci.simulation.getMinExpectedNumber() == 0:
+                simulation_completed = True
                 break
             if step_delay_seconds and _stop_event.wait(step_delay_seconds):
                 break
     except Exception as error:
         error_message = f"SUMO simulation failed: {error}"
     finally:
+        if rl_session is not None and traci is not None:
+            try:
+                for rl_metric in rl_session.finish(traci, completed=simulation_completed and error_message is None):
+                    add_rl_metric(rl_metric)
+                if mode == "training" and simulation_completed and error_message is None and policy_store is not None:
+                    policy_store.save_agent(rl_session.agent)
+            except Exception as rl_error:
+                if error_message is None:
+                    error_message = f"RL episode finalization failed: {rl_error}"
+        if telemetry is not None:
+            episode_summary = telemetry.summary(simulation_completed, error_message)
+            if rl_session is not None:
+                episode_summary["rl"] = rl_session.episode_summary()
+            store_episode_summary(episode_summary)
         if traci is not None:
             try:
                 # close() is safe after a successful start and releases the default
@@ -249,7 +310,15 @@ def get_simulation_status() -> dict[str, Any]:
         return result
 
 
-def start_simulation() -> dict[str, Any]:
+def _start_simulation(
+    mode: str = "dashboard",
+    seed: int | None = None,
+    learning_parameters: LearningParameters | None = None,
+    training_context: dict[str, Any] | None = None,
+    policy_path: Path | str | None = None,
+    state_representation: StateRepresentation = STATE_V1,
+    reward_configuration: RewardConfiguration = REWARD_V1,
+) -> dict[str, Any]:
     global _worker, _simulation_id, _status, _exit_code, _error, _stop_requested, _active
 
     with _lock:
@@ -266,17 +335,96 @@ def start_simulation() -> dict[str, Any]:
             _load_sumo_tools()
         except RuntimeError:
             raise
+        rl_session: RLEpisodeController | None = None
+        policy_store: PolicyStore | None = None
+        if mode in {"training", "evaluation"}:
+            if policy_path is None and state_representation == STATE_V1 and reward_configuration == REWARD_V1:
+                policy_store = PolicyStore()
+            else:
+                policy_store = PolicyStore(policy_path or PolicyStore().path, state_representation, reward_configuration)
+            try:
+                if mode == "training":
+                    if policy_store.path.is_file():
+                        agent = policy_store.load_agent(seed=seed, parameters=learning_parameters)
+                    else:
+                        agent = QLearningAgent(
+                            parameters=learning_parameters,
+                            seed=seed,
+                            state_representation=state_representation,
+                        )
+                else:
+                    agent = policy_store.load_agent(seed=seed)
+                if mode == "training" and training_context:
+                    agent.training_configuration = dict(training_context)
+            except (RuntimeError, ValueError) as error:
+                raise RuntimeError(str(error)) from error
+            rl_session = RLEpisodeController(
+                agent, mode, str(uuid.uuid4()), episode_seed=seed,
+                reward_configuration=reward_configuration,
+            )
+
         _simulation_id = str(uuid.uuid4())
+        if rl_session is not None:
+            rl_session.simulation_id = _simulation_id
         clear_metrics(_simulation_id)
+        if mode in {"training", "evaluation"}:
+            clear_rl_metrics(_simulation_id)
         _status = "running"
         _exit_code = None
         _error = None
         _stop_requested = False
         _active = True
         _stop_event.clear()
-        _worker = threading.Thread(target=_run_worker, args=(_simulation_id,), name=f"sumo-{_simulation_id}", daemon=True)
+        _worker = threading.Thread(
+            target=_run_worker,
+            args=(_simulation_id, mode, seed, rl_session, policy_store),
+            name=f"sumo-{_simulation_id}",
+            daemon=True,
+        )
         _worker.start()
-        return {"simulation_id": _simulation_id, "status": _status}
+        return {"simulation_id": _simulation_id, "status": _status, "mode": mode, "seed": seed}
+
+
+def start_simulation() -> dict[str, Any]:
+    """Start the existing dashboard simulation with untouched fixed-time control."""
+    return _start_simulation(mode="dashboard")
+
+
+def start_fixed_baseline(seed: int) -> dict[str, Any]:
+    return _start_simulation(mode="fixed_baseline", seed=seed)
+
+
+def start_rl_training(
+    seed: int,
+    learning_parameters: LearningParameters | None = None,
+    training_context: dict[str, Any] | None = None,
+    *,
+    policy_path: Path | str | None = None,
+    state_representation: StateRepresentation = STATE_V1,
+    reward_configuration: RewardConfiguration = REWARD_V1,
+) -> dict[str, Any]:
+    return _start_simulation(
+        mode="training",
+        seed=seed,
+        learning_parameters=learning_parameters,
+        training_context=training_context,
+        policy_path=policy_path,
+        state_representation=state_representation,
+        reward_configuration=reward_configuration,
+    )
+
+
+def start_rl_evaluation(
+    seed: int,
+    *,
+    policy_path: Path | str | None = None,
+    state_representation: StateRepresentation = STATE_V1,
+    reward_configuration: RewardConfiguration = REWARD_V1,
+) -> dict[str, Any]:
+    return _start_simulation(
+        mode="evaluation", seed=seed, policy_path=policy_path,
+        state_representation=state_representation, reward_configuration=reward_configuration,
+    )
 
 
 def stop_simulation() -> dict[str, Any]:
